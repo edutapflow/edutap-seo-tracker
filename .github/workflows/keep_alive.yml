@@ -2,50 +2,51 @@ name: Keep Alive
 
 # ──────────────────────────────────────────────────────────────
 # WHY THIS FILE EXISTS
-# GitHub automatically DISABLES any scheduled workflow that has
-# not had a successful run in the last 60 days. This can happen
-# even if you are actively committing code to the repo — GitHub
-# only looks at whether the workflow itself ran, not commits.
+# GitHub turns OFF scheduled workflows in a repo where no code has
+# changed for 60 days. This file makes one tiny automatic change
+# (it updates the date in keep_alive.txt) on the 1st and 15th of
+# every month. That counts as a change, so the 60-day count keeps
+# restarting and GitHub never turns the schedules off.
 #
-# This file solves that permanently by running every 50 days
-# and re-enabling the main SEO workflow via GitHub API, so it
-# can never be silently disabled again.
+# It also switches the other two workflows back on, just in case.
 #
-# YOU DO NOT NEED TO TOUCH THIS FILE EVER.
+# YOU DO NOT NEED TO TOUCH THIS FILE.
+# (It uses GitHub's own built-in token, so no extra secret is needed.)
 # ──────────────────────────────────────────────────────────────
 
 on:
   schedule:
-    # Runs every 50 days (well within the 60-day disable window)
-    # Cron does not support "every N days" directly, so we use
-    # specific dates: 1st and 20th of every month covers ~50-day gaps
-    - cron: '0 2 1,20 * *'   # 2:00 AM UTC on 1st and 20th of every month
-
-  # Also allow manual trigger if needed
+    - cron: '0 2 1,15 * *'   # 2:00 AM UTC (7:30 AM IST) on the 1st and 15th
   workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
 
 jobs:
   keep_alive:
     runs-on: ubuntu-latest
     steps:
-      - name: Re-enable SEO Rank Update Robot workflow
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Make a tiny change so GitHub sees activity
         run: |
-          echo "🔄 Pinging GitHub API to keep SEO Rank Update Robot enabled..."
+          date -u +"Last keep-alive: %Y-%m-%d %H:%M UTC" > keep_alive.txt
+          git config user.name  "keep-alive-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add keep_alive.txt
+          git commit -m "Keep alive: $(date -u +%Y-%m-%d)" || echo "Nothing to change"
+          git push
 
-          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X PUT \
-            -H "Authorization: token ${{ secrets.KEEP_ALIVE_TOKEN }}" \
-            -H "Accept: application/vnd.github.v3+json" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/daily_update.yml/enable")
-
-          if [ "$RESPONSE" = "204" ]; then
-            echo "✅ Success — SEO Rank Update Robot is enabled and will run next Monday 9 AM IST."
-          else
-            echo "⚠️ Unexpected response code: $RESPONSE"
-            echo "The workflow may already be enabled, or the token may need refreshing."
-          fi
-
-      - name: Confirm status
+      - name: Make sure the other workflows are switched on
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Keep-alive ping complete. Next ping will run in ~20 days."
-          echo "Main SEO workflow runs every Monday at 9:00 AM IST automatically."
+          for wf in daily_update.yml supabase_keep_alive.yml; do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" -X PUT \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/$wf/enable")
+            echo "$wf -> HTTP $CODE (204 = switched on)"
+          done
