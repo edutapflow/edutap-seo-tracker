@@ -8,5 +8,8 @@
   "assets": { "directory": "./web", "binding": "ASSETS" },
   // Keep the passwords/keys you added in the Cloudflare dashboard on every deploy
   "keep_vars": true,
-  "workers_dev": true
+  "workers_dev": true,
+  // Every day at 03:30 UTC (9:00 AM IST): touch Supabase so the free project never pauses.
+  // This runs on Cloudflare, so it keeps working even if GitHub turns off its schedules.
+  "triggers": { "crons": ["30 3 * * *"] }
 }

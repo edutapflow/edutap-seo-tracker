@@ -38,4 +38,13 @@ export default {
     context.next = async () => (handler ? handler(context) : notAllowed());
     return middleware(context);
   },
+
+  // Daily Supabase keep-alive (see "triggers" in wrangler.jsonc)
+  async scheduled(event, env, ctx) {
+    const base = (env.SUPABASE_URL || "").replace(/\/+$/, "");
+    const r = await fetch(`${base}/rest/v1/keywords_master?select=keyword&limit=1`, {
+      headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${env.SUPABASE_KEY}` },
+    });
+    console.log(`Supabase keep-alive: HTTP ${r.status}`);
+  },
 };

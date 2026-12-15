@@ -1,4 +1,4 @@
-# FORCE UPDATE V39 - SearchApi (up to 3 looks, Not confirmed), exam schedule support, searches-left in email
+# FORCE UPDATE V40 - show Supabase errors + problem email | V39 - SearchApi (up to 3 looks, Not confirmed), exam schedule support, searches-left in email
 import requests
 import json
 import time
@@ -71,8 +71,29 @@ def fetch_all_rows(table_name):
             all_rows.extend(rows)
             if len(rows) < batch_size: break
             start += batch_size
-        except: break
+        except Exception as e:
+            # Show the real reason in the GitHub log instead of hiding it
+            print(f"❌ Could not read '{table_name}' from Supabase: {e}")
+            break
     return pd.DataFrame(all_rows)
+
+
+def send_problem_email(subject, text):
+    """Plain email to the team when the automatic run cannot work."""
+    recipients = [e.strip() for e in EMAIL_RECEIVER.split(",") if e.strip()]
+    msg = MIMEText(text)
+    msg["From"] = EMAIL_SENDER
+    msg["To"] = ", ".join(recipients)
+    msg["Subject"] = subject
+    try:
+        server = smtplib.SMTP("smtp.gmail.com", 587)
+        server.starttls()
+        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
+        server.sendmail(EMAIL_SENDER, recipients, msg.as_string())
+        server.quit()
+        print("📧 Problem email sent.")
+    except Exception as e:
+        print(f"❌ Problem email failed: {e}")
 
 def get_current_month_cost():
     if not supabase: return 0.0

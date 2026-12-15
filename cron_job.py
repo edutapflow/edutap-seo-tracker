@@ -68,6 +68,14 @@ def run_automation():
     master_df = fetch_all_rows("keywords_master")
     if master_df.empty:
         print("   ⚠️ No keywords found. Exiting.")
+        backend_utils.send_problem_email(
+            "⚠️ SEO Report: automatic run could not start",
+            "The automatic SEO rank run started, but it could not read any keywords "
+            "from the database (Supabase), so no ranks were checked and no report was made.\n\n"
+            "Most common reasons: the Supabase project is paused, the Supabase key changed, "
+            "or the keywords table is empty.\n\n"
+            "Please check the Supabase dashboard and the GitHub Actions log for the exact error."
+        )
         return
 
     # 2. Decide which exams run today
